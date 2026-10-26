@@ -8394,7 +8394,7 @@ Unless DIRECTION is symbol \\='forward, go backward first"
 (defun py--execute-buffer-finally (strg proc procbuf origline filename fast wholebuf)
   (if (and filename wholebuf (not (buffer-modified-p)))
       (py--execute-file-base filename proc nil procbuf origline fast)
-    (let* ((tempfile (concat (expand-file-name py-temp-directory) py-separator-char "temp" (md5 (format "%s" (nth 3 (current-time)))) ".py")))
+    (let* ((tempfile (concat (expand-file-name py-temp-directory) py-separator-char "temp" (md5 (format "%s" (car (current-time)))) ".py")))
       (sit-for 0.1)
       (with-temp-buffer
         (insert strg)
@@ -26305,6 +26305,7 @@ Setup code specific to ‘py-shell-mode’."
 (autoload 'python-mode "python-mode" "Python Mode." t)
 
 (defun all-mode-setting ()
+  (interactive) 
   (set (make-local-variable 'indent-tabs-mode) py-indent-tabs-mode)
   (set (make-local-variable 'electric-indent-inhibit) nil)
   (set (make-local-variable 'outline-regexp)
@@ -26478,7 +26479,8 @@ VARIABLES
   ;; load known shell listed in
   ;; Local vars
   (define-key python-mode-map [(meta q)] 'py-fill-paragraph)
-  (all-mode-setting))
+  (all-mode-setting)
+  (force-mode-line-update))
 
 ;;;###autoload
 (define-derived-mode py-shell-mode comint-mode py-modeline-display
