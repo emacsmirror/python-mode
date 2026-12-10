@@ -285,6 +285,9 @@ Default is t"
   "\\(# *coding[ \t]*=\\|#[ \t]*\-*\-[ \t]*coding:\\|#[ \t]*encoding:\\)[ \t]*\\([[:graph:]+]\\)"
  "Fetch the coding cookie maybe.")
 
+(defvar py-comment-auto-fill-p nil
+  "See customizable ‘py-comment-auto-fill-p’")
+
 (defcustom py-comment-auto-fill-p nil
   "When non-nil, fill comments.
 
@@ -293,7 +296,7 @@ Defaut is nil"
   :type 'boolean
   :tag "py-comment-auto-fill-p"
   :group 'python-mode
-  :safe 'booleanp)
+  :safe 'boolean)
 
 (defcustom py-sexp-use-expression-p nil
   "If non-nil, ‘forward-sexp’ will call ‘py-forward-expression’.
@@ -491,11 +494,8 @@ Default is  non-nil"
 (defvar py-star-labelled-re    "[ \t]*\\([\\*-]\\) +\\([[:graph:]]\\)"
   "When looking at a star label.")
 
-;; (setq  py-star-labelled-re "^[ \t]*\\([\\*-]\\) +\\([[:graph:]]\\)")
-
 (defvar py-colon-labelled-re  "[ \\t]*\\([[:graph:]]\\)* * :  *\\([[:graph:]]+\\)"
   "When looking at a colon label.")
-;; (setq py-colon-labelled-re "[ \\t]*\\([[:graph:]]\\)* * :  *\\([[:graph:]]+\\)")
 
 (defvar py-labelled-re (concat py-colon-labelled-re "\\|" py-star-labelled-re)
   "When looking at label.")
@@ -3516,9 +3516,9 @@ Default nil"
   :tag "py-electric-backspace-p"
   :group 'python-mode
   :safe 'booleanp
-  :set (lambda (symbol value)
-         (set-default symbol value)
-         (py-electric-backspace-mode (if value 1 0))))
+  :set #'(lambda (symbol value)
+           (set-default symbol value)
+           (py-electric-backspace-mode (if value 1 0))))
 
 (defcustom py-mark-decorators nil
   "If decorators should be marked too.
@@ -13624,6 +13624,7 @@ module-qualified names."
         (setq fill-column py-comment-fill-column)
         (auto-fill-mode 1))
     (set (make-local-variable (quote py-comment-auto-fill-p)) nil)
+    (setq fill-column py-fill-column-orig)
     (auto-fill-mode -1)))
 
 (defun py-comment-auto-fill-on ()
@@ -14488,6 +14489,20 @@ Returns imports"
     ;; (setq imports (replace-regexp-in-string ";$" "" imports)))
     (when (and py-verbose-p (called-interactively-p 'any)) (message "%s" imports))
     imports))
+
+
+;; (defun py--set-auto-fill-function ()
+;;   ""
+;;   (when py-comment-auto-fill-p  (setq auto-fill-function 'py-fill-comment)))
+
+(defun py--update-auto-fill-hook ()
+  ""
+  (if py-auto-fill-mode
+      (progn
+        (add-hook 'python-mode-hook 'py--run-auto-fill-timer)
+        (add-hook 'python-mode-hook 'auto-fill-mode))
+    (remove-hook 'python-mode-hook 'py--run-auto-fill-timer)
+    (remove-hook 'python-mode-hook 'auto-fill-mode)))
 
 
 
@@ -24770,7 +24785,8 @@ Argument END end of the region."
     (newline 1) 
     (end-of-line) (py-fixup-whitespace)
     (beginning-of-line)
-    (insert comment-fill-prefix)
+    (insert "# ")
+    (indent-according-to-mode) 
     (py--fill-comment-intern (point) end comment-fill-prefix)))
 
 (defun py-fill-comment (&optional pps)
@@ -25153,8 +25169,9 @@ Fill according to ‘py-docstring-style’ "
     (let ((pps (parse-partial-sexp (point-min) (point))))
       (if (nth 3 pps)
           (py-fill-string nil pps)
-        ;; (py-fill-comment pps)
-        (do-auto-fill)))))
+        (py-fill-comment pps)
+        ;; (do-auto-fill)
+        ))))
 
 (defun py-fill-string-django ()
   "Fill docstring according to Django's coding standards style.
@@ -26280,7 +26297,7 @@ Setup code specific to ‘py-shell-mode’."
 (autoload 'python-mode "python-mode" "Python Mode." t)
 
 (defun all-mode-setting ()
-  (interactive) 
+  (interactive)
   (set (make-local-variable 'indent-tabs-mode) py-indent-tabs-mode)
   (set (make-local-variable 'electric-indent-inhibit) nil)
   (set (make-local-variable 'outline-regexp)
@@ -26376,8 +26393,11 @@ Setup code specific to ‘py-shell-mode’."
               (if py-electric-backspace-p (py-electric-backspace-mode 1)
                 (py-electric-backspace-mode -1))))
   (if py-auto-fill-mode
-      (add-hook 'python-mode-hook 'py--run-auto-fill-timer)
-    (remove-hook 'python-mode-hook 'py--run-auto-fill-timer))
+      (progn
+        (add-hook 'python-mode-hook 'py--run-auto-fill-timer)
+        (add-hook 'python-mode-hook 'auto-fill-mode))
+    (remove-hook 'python-mode-hook 'py--run-auto-fill-timer)
+    (remove-hook 'python-mode-hook 'auto-fill-mode))
   (add-hook 'python-mode-hook
             (lambda ()
               (setq imenu-create-index-function py--imenu-create-index-function)))
