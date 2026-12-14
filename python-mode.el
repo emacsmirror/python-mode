@@ -13365,14 +13365,22 @@ LIEP stores line-end-position at point-of-interest
                      ;;     ]
                      ;; }}
                      (t (goto-char (nth 8 pps))
-                      (if
-                          (or line (< (py-count-lines (point-min) (point)) origline))
-                          (current-column)
-                        (py-compute-indentation iact orig origline closing line nesting (+ repeat 1) indent-offset liep beg)))))
+                        (if
+                            (or line (< (py-count-lines (point-min) (point)) origline))
+                            (current-column)
+                          (py-compute-indentation iact orig origline closing line nesting (+ repeat 1) indent-offset liep beg)))))
                    ((and (looking-at "\"\"\"\\|'''") (not (bobp)))
                     (py-backward-statement)
                     (py-compute-indentation iact orig origline closing line nesting (+ repeat 1) indent-offset liep beg))
                    ;; comments
+                   ;; at the start of an inline comment?
+                   ;; inst.a, inst.b, inst.c = 'foo', 'bar', 'baz' # asdf asdf asdf asdf asdf
+                   ;; # asdfasdf asdfasdf a asdf asdf asdf asdfasdfa asdf asdf asdf asdf
+                   ((and
+                     line
+                     (looking-at (concat "[ \t]*" comment-start))
+                     (not (looking-back "^[ \t]*" (line-beginning-position))))
+                    (+ (current-column) 1))
                    ((or
                      (nth 8 pps)
                      (and
@@ -24785,8 +24793,8 @@ Argument END end of the region."
     (newline 1) 
     (end-of-line) (py-fixup-whitespace)
     (beginning-of-line)
-    (insert "# ")
-    (indent-according-to-mode) 
+    ;; (insert "# ")
+    (insert comment-fill-prefix)
     (py--fill-comment-intern (point) end comment-fill-prefix)))
 
 (defun py-fill-comment (&optional pps)
@@ -25165,6 +25173,8 @@ Fill according to ‘py-docstring-style’ "
 
 (defun py-fill-string-or-comment ()
   "Serve auto-fill-mode"
+  (when (<  (current-indentation) (py-compute-indentation) )
+    (indent-according-to-mode)) 
   (unless (< (current-column) fill-column)
     (let ((pps (parse-partial-sexp (point-min) (point))))
       (if (nth 3 pps)
